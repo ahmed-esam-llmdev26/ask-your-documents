@@ -1,0 +1,11 @@
+{
+  "name": "rag-backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-strip-types --test \"test/*.test.ts\""
+  },
+  "optionalDependencies": {
+    "pg": "^8.13.0"
+  }
+}
