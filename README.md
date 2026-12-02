@@ -18,6 +18,13 @@ Run against this exact codebase:
   (screenshots in `screenshots/` were captured from the running build).
 - Backend unit tests: **5/5 passing**
   (`cd app/backend && node --experimental-strip-types --test 'test/*.test.ts'`).
+- Live provider run (Dec 2): Cohere `embed-multilingual-v3.0` embeddings,
+  Cohere `rerank-multilingual-v3.0` rerank, Groq `openai/gpt-oss-120b`
+  generation, end to end on English and Arabic documents with real cited
+  answers (screenshots `screenshots/live-*.png`). Enabled with
+  `EMBED_ADAPTER=chain`, `RERANK_ADAPTER=chain`, `GENERATE_ADAPTER=chain` plus
+  `COHERE_API_KEY` / `GROQ_API_KEY`; the chains fall back to the local
+  adapters when a key is missing or a provider errors.
 - Evaluation harness: **retrieval accuracy 6/6, groundedness 6/6** on six fixed
   cases, four English and two Arabic
   (`cd app/backend && node --experimental-strip-types eval/run.ts`, output in
@@ -98,9 +105,11 @@ English and Arabic, cited answers, modest hardware.
   returns a 422 saying so instead of guessing.
 - The job queue is an in-process serial worker. It is the right size for a
   demo; the swap to a real broker is confined to `app/backend/src/queue.ts`.
-- The pgvector, S3/R2, cross-encoder and instruct adapters are implemented and
-  unit-constructed, but were not run against live services in this
-  environment; they are the code paths the eval and tests do not cover.
+- The pgvector, S3/R2 and TEI cross-encoder adapters are implemented but were
+  not run against live services here. The Groq and Cohere paths were run live;
+  Google AI Studio and Mistral keys were tried and rejected by their
+  providers (disabled service account / no subscription), so they stay out of
+  the shipped `.env.local` but their chain providers are in the code.
 - Auth is optional bearer-key (`RAG_API_KEY`) and rate limiting is a fixed
   in-memory window. Both are demo-grade, not production-grade.
 

@@ -91,7 +91,7 @@ export default function Home() {
 
       <section className="ak-console" aria-label="Chat">
         <div className="ak-ctitle">
-          <strong>{docs[0]?.name ?? "No documents yet"}</strong>
+          <strong>{docs.length === 0 ? "No documents yet" : docs.length === 1 ? docs[0].name : `${docs.length} documents`}</strong>
           <span>{docs.length} in scope</span>
         </div>
         <div className="ak-cbody">

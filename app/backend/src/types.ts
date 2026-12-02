@@ -35,6 +35,9 @@ export interface Embedder {
   name: string
   dim: number
   embed(texts: string[]): Promise<number[][]>
+  // Optional separate path for query embeddings (providers with an
+  // input_type distinction). retrieve() uses it when present.
+  embedQuery?(texts: string[]): Promise<number[][]>
 }
 
 export interface VectorStore {

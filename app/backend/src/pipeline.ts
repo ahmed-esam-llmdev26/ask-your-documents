@@ -33,7 +33,7 @@ export async function ingest(fileName: string, data: Uint8Array) {
 
 export async function retrieve(question: string, k = 4) {
   const a = getAdapters()
-  const [q] = await a.embedder.embed([question])
+  const [q] = a.embedder.embedQuery ? await a.embedder.embedQuery([question]) : await a.embedder.embed([question])
   const candidates = await a.store.query(q, 12)
   return a.reranker.rerank(question, candidates, k)
 }
