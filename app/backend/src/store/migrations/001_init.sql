@@ -18,5 +18,8 @@ create table if not exists chunks (
 
 -- match the embedding dimension of the configured embedder before loading data;
 -- local fallback is 256, real text embedders are typically 768/1024/1536.
-create index if not exists chunks_embedding_idx on chunks using ivfflat (embedding vector_cosine_ops) with (lists = 100);
+-- No ANN index by default: the local Postgres (PGlite) returns wrong results
+-- for ivfflat ORDER BY scans, and at demo size an exact scan is faster to
+-- build and always correct. On a server Postgres with real data, add:
+--   create index chunks_embedding_idx on chunks using ivfflat (embedding vector_cosine_ops) with (lists = 100);
 create index if not exists chunks_doc_idx on chunks (doc_name);

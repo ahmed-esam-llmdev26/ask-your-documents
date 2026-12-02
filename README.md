@@ -47,6 +47,10 @@ Or with Docker (app + Postgres/pgvector):
 docker compose up --build
 ```
 
+Or without Docker: `node app/scripts/local-services.mjs` brings up a real
+local Postgres+pgvector (PGlite over the wire protocol) and S3 (SeaweedFS),
+creates the schema and bucket, and prints the `.env` values to copy.
+
 The app runs fully local by default. Copy `.env.example` to `.env` and set
 variables to switch adapters.
 
@@ -105,11 +109,16 @@ English and Arabic, cited answers, modest hardware.
   returns a 422 saying so instead of guessing.
 - The job queue is an in-process serial worker. It is the right size for a
   demo; the swap to a real broker is confined to `app/backend/src/queue.ts`.
-- The pgvector, S3/R2 and TEI cross-encoder adapters are implemented but were
-  not run against live services here. The Groq and Cohere paths were run live;
-  Google AI Studio and Mistral keys were tried and rejected by their
-  providers (disabled service account / no subscription), so they stay out of
-  the shipped `.env.local` but their chain providers are in the code.
+- The pgvector, S3 and Docling adapters were run live here against local
+  services (`app/scripts/local-services.mjs`: PGlite wire server with the
+  pgvector extension, SeaweedFS S3, docling-serve): uploads parsed by Docling,
+  embedded by Cohere, stored in pgvector, originals in the S3 bucket, then
+  reranked by Cohere and answered by Groq with citations, English and Arabic.
+  The TEI cross-encoder adapter was not run against a live service. Google AI
+  Studio and Mistral keys were tried and rejected by their providers (Google
+  suspended the account's free-tier project; Mistral requires a paid plan),
+  so they stay out of the shipped `.env.local` but their chain providers are
+  in the code.
 - Auth is optional bearer-key (`RAG_API_KEY`) and rate limiting is a fixed
   in-memory window. Both are demo-grade, not production-grade.
 

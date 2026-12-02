@@ -29,6 +29,8 @@ export function createS3FileStore(opts: { endpoint?: string; region: string; buc
       const client = new S3Client({
         region: opts.region,
         endpoint: opts.endpoint,
+        // Local S3-compatible stores (SeaweedFS, MinIO) need path-style URLs.
+        forcePathStyle: Boolean(opts.endpoint),
         credentials: { accessKeyId: opts.accessKeyId, secretAccessKey: opts.secretAccessKey },
       })
       await client.send(new PutObjectCommand({ Bucket: opts.bucket, Key: fileName, Body: data }))

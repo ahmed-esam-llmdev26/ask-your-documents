@@ -11,6 +11,8 @@
   "dependencies": {
     "@ai-sdk/react": "^4.0.192",
     "@base-ui/react": "^1.9.0",
+    "@electric-sql/pglite": "^0.3.1",
+    "@electric-sql/pglite-socket": "^0.0.5",
     "@streamdown/cjk": "^1.0.5",
     "@streamdown/code": "^2.0.1",
     "@streamdown/math": "^1.0.4",

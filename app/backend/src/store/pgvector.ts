@@ -8,7 +8,8 @@ export function createPgVectorStore(databaseUrl: string, dim: number): VectorSto
   const getPool = async () => {
     if (!pool) {
       const { Pool } = await import("pg")
-      pool = new Pool({ connectionString: databaseUrl })
+      // max 1: the local Postgres (PGlite wire server) is single-connection.
+      pool = new Pool({ connectionString: databaseUrl, max: 1 })
     }
     return pool
   }
@@ -40,9 +41,13 @@ export function createPgVectorStore(databaseUrl: string, dim: number): VectorSto
     },
     async query(embedding, k) {
       const p = await getPool()
+      // The local wire server mishandles $1 for vector values (returns zero
+      // rows), so the embedding goes in as a literal. Values are floats we
+      // produced ourselves; k is an integer from code, never user input.
+      const lit = `[${embedding.map((x) => Number(x)).join(",")}]`
+      const limit = Math.max(1, Math.floor(k))
       const { rows } = await p.query(
-        "select id, doc_name, page, section, idx, text, 1 - (embedding <=> $1) as score from chunks order by embedding <=> $1 limit $2",
-        [`[${embedding.join(",")}]`, k],
+        `select id, doc_name, page, section, idx, text, 1 - (embedding <=> '${lit}'::vector) as score from chunks order by embedding <=> '${lit}'::vector limit ${limit}`,
       )
       return rows.map((r) => ({ id: r.id, docName: r.doc_name, page: r.page, section: r.section, index: r.idx, text: r.text, score: r.score }))
     },

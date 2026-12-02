@@ -1,0 +1,11 @@
+{
+  "identities": [
+    {
+      "name": "rag",
+      "credentials": [
+        { "accessKey": "rag", "secretKey": "rag-demo-local" }
+      ],
+      "actions": ["Admin", "Read", "Write"]
+    }
+  ]
+}
