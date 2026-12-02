@@ -16,7 +16,7 @@ Run against this exact codebase:
   Queued → Indexing → Indexed, ask a question, get an answer with clickable
   citations that open the source passage. Verified end to end in the built app
   (screenshots in `screenshots/` were captured from the running build).
-- Backend unit tests: **5/5 passing**
+- Backend unit tests: **10/10 passing**
   (`cd app/backend && node --experimental-strip-types --test 'test/*.test.ts'`).
 - Live provider run (Dec 2): Cohere `embed-multilingual-v3.0` embeddings,
   Cohere `rerank-multilingual-v3.0` rerank, Groq `openai/gpt-oss-120b`
