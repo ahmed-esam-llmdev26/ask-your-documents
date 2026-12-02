@@ -1,5 +1,13 @@
 # Ask Your Documents
 
+![Tests](https://img.shields.io/badge/tests-10%2F10%20passing-brightgreen)
+![Eval](https://img.shields.io/badge/eval-6%2F6%20grounded-brightgreen)
+![Next.js](https://img.shields.io/badge/Next.js%2016-000000?logo=nextdotjs)
+![React](https://img.shields.io/badge/React%2019-61DAFB?logo=react&logoColor=000000)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=ffffff)
+![pgvector](https://img.shields.io/badge/pgvector-4169E1?logo=postgresql&logoColor=ffffff)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=ffffff)
+
 A small RAG app I built to learn the whole pipeline end to end. You upload a document, ask a question, and the answer quotes sentences from it. Each quoted sentence links back to the passage it came from, with the page number.
 
 ![A cited answer in the running app](screenshots/live-1-en-answer.png)
@@ -10,10 +18,12 @@ One rule I kept: the UI always says which adapters produced the answer. A local 
 
 ## What I actually tested
 
-- Backend unit tests: 10 of 10 pass. Run `cd app/backend && node --experimental-strip-types --test 'test/*.test.ts'`.
-- A live run on Dec 2 with Cohere `embed-multilingual-v3.0` and `rerank-multilingual-v3.0`, and Groq `openai/gpt-oss-120b`, on an English and an Arabic document. Screenshots are in `screenshots/live-*.png`.
-- The local pgvector, S3 and Docling adapters, run against real local services with `node app/scripts/local-services.mjs`.
-- An eval of 6 fixed questions (4 English, 2 Arabic): 6 of 6 retrieved the right passage and 6 of 6 answers were grounded. Run `cd app/backend && node --experimental-strip-types eval/run.ts`. Output is in [`app/backend/eval/RESULTS.txt`](app/backend/eval/RESULTS.txt).
+| Check | Result | How to repeat it |
+| --- | --- | --- |
+| Backend unit tests | 10 of 10 pass | `cd app/backend && node --experimental-strip-types --test 'test/*.test.ts'` |
+| Live run on Dec 2: Cohere `embed-multilingual-v3.0` and `rerank-multilingual-v3.0`, Groq `openai/gpt-oss-120b`, one English and one Arabic document | Cited answers in both languages | Screenshots in `screenshots/live-*.png` |
+| Local pgvector, S3 and Docling adapters against real local services | Ran live | `node app/scripts/local-services.mjs` |
+| Eval of 6 fixed questions (4 English, 2 Arabic) | 6 of 6 retrieved, 6 of 6 grounded | `cd app/backend && node --experimental-strip-types eval/run.ts`, output in [`app/backend/eval/RESULTS.txt`](app/backend/eval/RESULTS.txt) |
 
 "Grounded" here means every quoted sentence appears word for word in the chunk it cites. Six questions is a small set, so read it as a sanity check, not a benchmark.
 
