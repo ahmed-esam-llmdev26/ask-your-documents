@@ -44,7 +44,7 @@ export function toCitations(chunks: Awaited<ReturnType<typeof retrieve>>): Citat
     document: c.docName,
     page: c.page,
     section: c.section,
-    quote: c.text.replace(/^\S*\s/, "").replace(/\s\S*$/, "") || c.text,
+    quote: c.text,
     score: Math.round(c.score * 1000) / 1000,
   }))
 }

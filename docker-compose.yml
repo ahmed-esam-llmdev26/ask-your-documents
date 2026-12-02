@@ -1,0 +1,29 @@
+# App + Postgres/pgvector. The app runs keyless by default (local adapters);
+# uncomment DATABASE_URL and set RAG_STORE=pgvector to use the database below.
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      # RAG_STORE: pgvector
+      # DATABASE_URL: postgres://rag:rag@db:5432/rag
+      RAG_LOCAL_STORE: /data/store.json
+      RAG_LOCAL_FILES: /data/files
+    volumes:
+      - rag-data:/data
+    depends_on:
+      - db
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: rag
+      POSTGRES_DB: rag
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+volumes:
+  rag-data:
+  pg-data:

@@ -1,0 +1,8 @@
+node_modules/
+.next/
+.env
+.env.local
+app/backend/.data/
+.data/
+*.zip
+.DS_Store

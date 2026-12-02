@@ -1,0 +1,23 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - name: backend unit tests
+        run: node --experimental-strip-types --test 'test/*.test.ts'
+        working-directory: app/backend
+      - name: eval harness
+        run: node --experimental-strip-types eval/run.ts
+        working-directory: app/backend
+      - name: build
+        run: npm run build
+        working-directory: app

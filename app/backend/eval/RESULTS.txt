@@ -1,0 +1,10 @@
+question                                             retrieval grounded
+Can we end the agreement early, and what notice is   hit      yes
+What happens if the buyer ends before month twelve   hit      yes
+When are deliveries made?                            hit      yes
+What is the late payment interest?                   hit      yes
+متى يتم تسليم الطلبات؟                               hit      yes
+ما هي فائدة تأخير الدفع؟                             hit      yes
+
+retrieval accuracy: 6/6 (100%)
+groundedness:       6/6 (100%)
