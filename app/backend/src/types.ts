@@ -20,8 +20,22 @@ export interface Citation {
   document: string
   page: number | null
   section: string | null
+  // The passage itself, always a verbatim slice of the cited chunk.
   quote: string
   score: number
+}
+
+export interface DocSummary {
+  name: string
+  chunks: number
+  addedAt: string
+  parser: string
+  session: string
+}
+
+export interface Turn {
+  role: "user" | "assistant"
+  text: string
 }
 
 export class UnsupportedError extends Error {}
@@ -42,9 +56,12 @@ export interface Embedder {
 
 export interface VectorStore {
   name: string
-  upsert(docName: string, chunks: Chunk[]): Promise<void>
-  query(embedding: number[], k: number): Promise<(Chunk & { score: number })[]>
-  list(): Promise<{ name: string; chunks: number; addedAt: string; parser: string }[]>
+  upsert(session: string, docName: string, chunks: Chunk[]): Promise<void>
+  // Searches every session in `sessions` (a visitor's own plus the shared
+  // sample library) and never another visitor's documents.
+  query(sessions: string[], embedding: number[], k: number): Promise<(Chunk & { score: number })[]>
+  list(sessions: string[]): Promise<DocSummary[]>
+  remove(session: string, docName: string): Promise<boolean>
 }
 
 export interface Reranker {
@@ -55,9 +72,12 @@ export interface Reranker {
 export interface Generator {
   name: string
   // Streams the answer, writing [n] markers that reference the cited chunks.
+  // `opts.history` carries earlier turns of the same conversation so a
+  // follow-up question ("and the notice period?") can be resolved.
   streamAnswer(
     query: string,
     cited: (Chunk & { score: number })[],
     write: (delta: string) => void | Promise<void>,
+    opts?: { history?: Turn[] },
   ): Promise<string>
 }

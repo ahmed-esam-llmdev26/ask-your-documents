@@ -7,6 +7,7 @@ import { chunkDocument } from "../src/chunk.ts"
 import { localEmbedder } from "../src/embed/local.ts"
 import { createLocalStore } from "../src/store/local.ts"
 import { localReranker } from "../src/rerank/local.ts"
+import { PUBLIC_SESSION } from "../src/sessions.ts"
 
 test("retrieval finds the passage that answers the question", async () => {
   const store = createLocalStore(join(mkdtempSync(join(tmpdir(), "rag-")), "store.json"))
@@ -18,15 +19,15 @@ test("retrieval finds the passage that answers the question", async () => {
   const chunks = chunkDocument({ name: "agreement.pdf", parser: "test", pages })
   const embeddings = await localEmbedder.embed(chunks.map((c) => c.text))
   chunks.forEach((c, i) => (c.embedding = embeddings[i]))
-  await store.upsert("agreement.pdf", chunks)
+  await store.upsert(PUBLIC_SESSION, "agreement.pdf", chunks)
 
   const [q] = await localEmbedder.embed(["How much notice to end the agreement?"])
-  const candidates = await store.query(q, 3)
+  const candidates = await store.query([PUBLIC_SESSION], q, 3)
   const ranked = await localReranker.rerank("How much notice to end the agreement?", candidates, 1)
   assert.equal(ranked[0].page, 6)
   assert.match(ranked[0].text, /sixty days written notice/)
 
   const [q2] = await localEmbedder.embed(["When are deliveries?"])
-  const ranked2 = await localReranker.rerank("When are deliveries?", await store.query(q2, 3), 1)
+  const ranked2 = await localReranker.rerank("When are deliveries?", await store.query([PUBLIC_SESSION], q2, 3), 1)
   assert.equal(ranked2[0].page, 1)
 })

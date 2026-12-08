@@ -14,6 +14,7 @@ import { localEmbedder } from "../src/embed/local.ts"
 import { createLocalStore } from "../src/store/local.ts"
 import { localReranker } from "../src/rerank/local.ts"
 import { localGenerator } from "../src/generate/local.ts"
+import { PUBLIC_SESSION } from "../src/sessions.ts"
 
 interface Case { question: string; doc: string; fragment: string }
 
@@ -35,7 +36,7 @@ for (const name of DOCS) {
   const chunks = chunkDocument(parsed)
   const embeddings = await localEmbedder.embed(chunks.map((c) => c.text))
   chunks.forEach((c, i) => (c.embedding = embeddings[i]))
-  await store.upsert(name, chunks)
+  await store.upsert(PUBLIC_SESSION, name, chunks)
 }
 
 let hits = 0
@@ -43,11 +44,11 @@ let grounded = 0
 console.log("question".padEnd(52), "retrieval", "grounded")
 for (const c of CASES) {
   const [q] = await localEmbedder.embed([c.question])
-  const ranked = await localReranker.rerank(c.question, await store.query(q, 12), 4)
+  const ranked = await localReranker.rerank(c.question, await store.query([PUBLIC_SESSION], q, 12), 4)
   const retrieved = ranked.some((r) => r.docName === c.doc && r.text.includes(c.fragment))
   if (retrieved) hits += 1
   const answer = await localGenerator.streamAnswer(c.question, ranked, () => {})
-  const quoted = answer.replace(/^Based on [^:]*: /, "").split(" This demo answer")[0]
+  const quoted = answer.replace(/^Based on [^:]*: /, "").split(" This answer is extractive")[0]
   const sentences = quoted.split(/\s*\[\d\]\s*/).map((s) => s.trim()).filter((s) => s.length > 10)
   const norm = (t: string) => t.replace(/\s+/g, " ")
   const ok = sentences.every((s) => ranked.some((r) => norm(r.text).includes(norm(s).replace(/\.$/, ""))))
