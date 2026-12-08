@@ -10,10 +10,17 @@ services:
       # DATABASE_URL: postgres://rag:rag@db:5432/rag
       RAG_LOCAL_STORE: /data/store.json
       RAG_LOCAL_FILES: /data/files
+      RAG_LIMITS_FILE: /data/limits.json
+      # Public-demo guards: per-visitor rate and a global daily cap.
+      RATE_LIMIT_CHAT_PER_MIN: "12"
+      DAILY_CHAT_CAP: "300"
+      RATE_LIMIT_UPLOAD_PER_MIN: "6"
+      DAILY_UPLOAD_CAP: "40"
     volumes:
       - rag-data:/data
     depends_on:
       - db
+    restart: unless-stopped
   db:
     image: pgvector/pgvector:pg16
     environment:

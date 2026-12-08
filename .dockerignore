@@ -1,0 +1,9 @@
+.git
+.gitignore
+.github
+app/node_modules
+app/.next
+app/tsconfig.tsbuildinfo
+app/backend/.data
+screenshots
+*.zip
