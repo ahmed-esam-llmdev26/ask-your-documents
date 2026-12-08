@@ -70,7 +70,7 @@ Every stage is an interface in [`app/backend/src/types.ts`](app/backend/src/type
 | Embed | 256-d hashed keyword vector | OpenAI-compatible endpoint (`EMBED_ADAPTER=text`), or a free-tier chain (`EMBED_ADAPTER=chain`: Google AI Studio, Cohere, Mistral) |
 | Store | JSON file | pgvector (`RAG_STORE=pgvector`, `DATABASE_URL`) |
 | Rerank | BM25-lite scorer | Cross-encoder via TEI (`RERANK_ADAPTER=cross`), or Cohere (`RERANK_ADAPTER=chain`) |
-| Generate | Extractive: quotes whole retrieved sentences | Instruct model (`GENERATE_ADAPTER=instruct`), or a chain (`GENERATE_ADAPTER=chain`: Groq, Mistral) |
+| Generate | Extractive: quotes whole retrieved sentences | Instruct model (`GENERATE_ADAPTER=instruct`), or a chain (`GENERATE_ADAPTER=chain`: Groq, NVIDIA, Mistral) |
 | Files | Local disk | S3 or Cloudflare R2 (`FILES_ADAPTER=s3`) |
 
 With `*_ADAPTER=chain`, the app tries the keys you set in order and falls back to the local adapter if a key is missing or a provider errors.
@@ -102,6 +102,7 @@ Both documents are business contracts, so this says little about other kinds of 
 - The local embedder matches keywords, not meaning. It does well on exact or near-exact wording, which is what the eval measures, and misses paraphrases. Use `EMBED_ADAPTER=text` or `chain` for real embeddings.
 - The local PDF reader only handles digital text and guesses page numbers from stream order. For scanned pages it returns a 422 and asks for the Docling adapter instead of guessing.
 - The TEI cross-encoder adapter was never run against a live service.
+- NVIDIA retired `meta/llama-3.1-70b-instruct` on 2026-08-26, so the NVIDIA chain entry defaults to `z-ai/glm-5.3-flash` (`NVIDIA_MODEL` overrides it). Verified live on 5 Dec 2026 in English and Arabic, with citations.
 - Google AI Studio and Mistral keys were tried and rejected (Google suspended the free-tier project, Mistral needs a paid plan). Their chain providers are in the code but untested live.
 - Auth is an optional bearer key (`RAG_API_KEY`) and rate limiting is an in-memory fixed window. Fine for a demo, not for production.
 - The queue is in-process. Swapping in a real broker only touches [`app/backend/src/queue.ts`](app/backend/src/queue.ts).

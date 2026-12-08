@@ -62,6 +62,7 @@ export function resolveAdapters(env: NodeJS.ProcessEnv = process.env): Adapters 
   if (env.GENERATE_ADAPTER === "chain") {
     const gens: Generator[] = []
     if (env.GROQ_API_KEY) gens.push(createInstructGenerator("https://api.groq.com/openai", env.GROQ_MODEL ?? "openai/gpt-oss-120b", env.GROQ_API_KEY, { reasoning_effort: "low" }))
+    if (env.NVIDIA_API_KEY) gens.push(createInstructGenerator("https://integrate.api.nvidia.com", env.NVIDIA_MODEL ?? "z-ai/glm-5.3-flash", env.NVIDIA_API_KEY))
     if (env.MISTRAL_API_KEY) gens.push(createInstructGenerator("https://api.mistral.ai", "mistral-small-latest", env.MISTRAL_API_KEY))
     gens.push(localGenerator)
     if (gens.length > 1) generator = chainGenerator(gens)
