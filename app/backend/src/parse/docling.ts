@@ -9,7 +9,8 @@ export function createDoclingParser(baseUrl: string): Parser {
     name: `docling (${baseUrl})`,
     async parse(fileName, data): Promise<ParsedDoc> {
       const form = new FormData()
-      form.append("files", new Blob([data]), fileName)
+      const bytes = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer
+      form.append("files", new Blob([bytes]), fileName)
       const res = await fetch(`${baseUrl}/v1/convert/file`, { method: "POST", body: form })
       if (!res.ok) throw new Error(`docling: HTTP ${res.status}`)
       const json = (await res.json()) as { document?: { md_content?: string } }
