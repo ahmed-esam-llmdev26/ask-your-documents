@@ -40,6 +40,12 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+
+// Base UI handlers receive a wrapped synthetic event, so generated registry
+// components type their handlers from the component itself instead of from
+// React's DOM event types.
+type MenuSelectEvent = Parameters<NonNullable<React.ComponentProps<typeof DropdownMenuItem>["onSelect"]>>[0];
+type SubmitClickEvent = Parameters<NonNullable<React.ComponentProps<typeof InputGroupButton>["onClick"]>>[0];
 import type { ChatStatus, FileUIPart, SourceDocumentUIPart } from "ai";
 import {
   CornerDownLeftIcon,
@@ -421,8 +427,8 @@ export const PromptInputActionAddAttachments = ({
   const attachments = usePromptInputAttachments();
 
   const handleSelect = useCallback(
-    (e: Event) => {
-      e.preventDefault();
+    (event: MenuSelectEvent) => {
+      event.preventDefault();
       attachments.openFileDialog();
     },
     [attachments]
@@ -449,7 +455,7 @@ export const PromptInputActionAddScreenshot = ({
   const attachments = usePromptInputAttachments();
 
   const handleSelect = useCallback(
-    async (event: Event) => {
+    async (event: MenuSelectEvent) => {
       onSelect?.(event);
       if (event.defaultPrevented) {
         return;
@@ -1232,7 +1238,7 @@ export const PromptInputSubmit = ({
   }
 
   const handleClick = useCallback(
-    (e: React.MouseEvent<HTMLButtonElement>) => {
+    (e: SubmitClickEvent) => {
       if (isGenerating && onStop) {
         e.preventDefault();
         onStop();
@@ -1313,12 +1319,10 @@ export const PromptInputSelectValue = ({
 
 export type PromptInputHoverCardProps = ComponentProps<typeof HoverCard>;
 
-export const PromptInputHoverCard = ({
-  openDelay = 0,
-  closeDelay = 0,
-  ...props
-}: PromptInputHoverCardProps) => (
-  <HoverCard closeDelay={closeDelay} openDelay={openDelay} {...props} />
+// The installed Base UI HoverCard has no openDelay/closeDelay props; the
+// wrapper keeps the registry's prop shape without forwarding them.
+export const PromptInputHoverCard = ({ ...props }: PromptInputHoverCardProps) => (
+  <HoverCard {...props} />
 );
 
 export type PromptInputHoverCardTriggerProps = ComponentProps<

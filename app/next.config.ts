@@ -1,9 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // TODO: generated AI Elements prompt-input has Base UI type mismatches; remove when upstream fixes
-  typescript: { ignoreBuildErrors: true },
-  /* config options here */
+  // Types are checked by `next build` and by `npm run typecheck` in CI.
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

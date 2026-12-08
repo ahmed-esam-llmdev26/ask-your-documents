@@ -12,12 +12,24 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci
         working-directory: app
+      - name: typecheck
+        run: npm run typecheck
+        working-directory: app
+      - name: lint
+        run: npm run lint
+        working-directory: app
       - name: backend unit tests
-        run: node --experimental-strip-types --test 'test/*.test.ts'
-        working-directory: app/backend
+        run: npm test
+        working-directory: app
       - name: eval harness
-        run: node --experimental-strip-types eval/run.ts
-        working-directory: app/backend
+        run: npm run eval
+        working-directory: app
       - name: build
         run: npm run build
         working-directory: app
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build the image
+        run: docker build -t ask-your-documents:ci .
