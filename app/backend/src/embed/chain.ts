@@ -4,6 +4,11 @@ import type { Embedder } from "../types.ts"
 // Each provider is a small fetch call; the chain remembers the last provider
 // that worked and starts there next time. A provider that errors (bad key,
 // rate limit, outage) is skipped for that call, not permanently.
+//
+// Dimension safety: vectors from different providers are not comparable, so
+// once a provider has produced vectors the chain only accepts providers with
+// the same dimension. Mixing them silently is how a RAG app returns confident
+// nonsense.
 
 export interface EmbedProvider {
   name: string
@@ -71,39 +76,51 @@ export function mistralProvider(apiKey: string): EmbedProvider {
   }
 }
 
-// Chain: providers in order, then the local fallback embedder.
-// NOTE: providers produce different dimensions; switching providers means
-// re-indexing (re-upload) documents, which the README states.
+// Chain: providers in order, then the local fallback embedder. Providers
+// produce different dimensions; switching providers means re-indexing
+// (re-uploading) documents, which the README states.
 export function chainEmbedder(providers: EmbedProvider[], local: Embedder): Embedder {
   let lastGood = -1
   let lastUsed = local.name
+  let servingDim: number | null = null
+
+  const embedWithType = async (texts: string[], inputType: "document" | "query"): Promise<number[][]> => {
+    const order = providers.map((_, i) => i)
+    if (lastGood >= 0) {
+      order.splice(order.indexOf(lastGood), 1)
+      order.unshift(lastGood)
+    }
+    for (const i of order) {
+      const provider = providers[i]
+      if (servingDim !== null && provider.dim !== servingDim) continue
+      try {
+        const out = await provider.embed(texts, inputType)
+        if (out.length !== texts.length) throw new Error(`${provider.name} returned ${out.length} vectors for ${texts.length} texts`)
+        lastGood = i
+        lastUsed = provider.name
+        servingDim = out[0]?.length ?? provider.dim
+        return out
+      } catch {
+        // try the next provider
+      }
+    }
+    if (servingDim !== null && local.dim !== servingDim) {
+      throw new Error(
+        `every embedding provider failed and the local fallback (${local.dim}d) does not match the vectors already indexed (${servingDim}d)`,
+      )
+    }
+    lastGood = -1
+    lastUsed = local.name
+    servingDim = local.dim
+    return local.embed(texts)
+  }
+
   return {
     get name() {
       return lastGood >= 0 ? `chain (${lastUsed})` : `chain (${lastUsed}, local fallback)`
     },
     dim: providers[0]?.dim ?? local.dim,
-    embed(texts: string[]) {
-      return this.embedWithType!(texts, "document")
-    },
-    embedQuery(texts: string[]) {
-      return this.embedWithType!(texts, "query")
-    },
-    async embedWithType(texts: string[], inputType: "document" | "query") {
-      const order = providers.map((_, i) => i)
-      if (lastGood >= 0) order.splice(order.indexOf(lastGood), 1), order.unshift(lastGood)
-      for (const i of order) {
-        try {
-          const out = await providers[i].embed(texts, inputType)
-          lastGood = i
-          lastUsed = providers[i].name
-          return out
-        } catch {
-          // try the next provider
-        }
-      }
-      lastGood = -1
-      lastUsed = local.name
-      return local.embed(texts)
-    },
+    embed: (texts) => embedWithType(texts, "document"),
+    embedQuery: (texts) => embedWithType(texts, "query"),
   }
 }

@@ -1,4 +1,4 @@
-import type { Generator } from "../types.ts"
+import type { Generator, Turn } from "../types.ts"
 
 // Real adapter: an open instruct model behind an OpenAI-compatible
 // /v1/chat/completions endpoint (GENERATION_URL/GENERATION_MODEL/
@@ -8,10 +8,37 @@ import type { Generator } from "../types.ts"
 // citation chip parser always recognizes them.
 const normalize = (s: string) => s.replace(/【(\d+)】/g, "[$1]")
 
+const SYSTEM = [
+  "Answer only from the provided passages.",
+  "Write plain text: no markdown, no asterisks, no headings.",
+  "Cite every claim with an inline marker in exactly this form: [1], [2]. Never use any other bracket style.",
+  "If the passages do not answer the question, say so plainly instead of guessing.",
+  "Answer in the language of the question.",
+].join(" ")
+
+// Only the last few turns: enough for a follow-up to make sense, short enough
+// that the prompt stays dominated by the retrieved passages.
+const HISTORY_TURNS = 6
+const HISTORY_CHARS = 2000
+
+function historyMessages(history: Turn[] | undefined) {
+  if (!history || history.length === 0) return []
+  const recent = history.slice(-HISTORY_TURNS)
+  const trimmed: Turn[] = []
+  let budget = HISTORY_CHARS
+  for (let i = recent.length - 1; i >= 0; i--) {
+    const turn = recent[i]
+    if (turn.text.length > budget) break
+    budget -= turn.text.length
+    trimmed.unshift(turn)
+  }
+  return trimmed.map((t) => ({ role: t.role, content: t.text }))
+}
+
 export function createInstructGenerator(baseUrl: string, model: string, apiKey?: string, extraBody: Record<string, unknown> = {}): Generator {
   return {
     name: `instruct (${model})`,
-    async streamAnswer(query, cited, write) {
+    async streamAnswer(query, cited, write, opts) {
       const context = cited
         .map((c, i) => `[${i + 1}] ${c.docName}${c.page != null ? `, page ${c.page}` : ""}:\n${c.text}`)
         .join("\n\n")
@@ -23,7 +50,8 @@ export function createInstructGenerator(baseUrl: string, model: string, apiKey?:
           stream: true,
           ...extraBody,
           messages: [
-            { role: "system", content: "Answer only from the provided passages. Write plain text: no markdown, no asterisks, no headings. Cite every claim with an inline marker in exactly this form: [1], [2]. Never use any other bracket style. If the passages do not answer the question, say so. Answer in the language of the question." },
+            { role: "system", content: SYSTEM },
+            ...historyMessages(opts?.history),
             { role: "user", content: `Passages:\n${context}\n\nQuestion: ${query}` },
           ],
         }),
@@ -56,8 +84,13 @@ export function createInstructGenerator(baseUrl: string, model: string, apiKey?:
           if (!line.startsWith("data: ") || line === "data: [DONE]") continue
           try {
             const delta = JSON.parse(line.slice(6)).choices?.[0]?.delta?.content
-            if (delta) { pending += delta; await flush(false) }
-          } catch { /* partial json line */ }
+            if (delta) {
+              pending += delta
+              await flush(false)
+            }
+          } catch {
+            /* a partial JSON line: the rest arrives with the next chunk */
+          }
         }
       }
       await flush(true)

@@ -9,14 +9,14 @@ export function chainGenerator(generators: Generator[]): Generator {
     get name() {
       return `generate-chain (${lastUsed})`
     },
-    async streamAnswer(query, cited, write) {
+    async streamAnswer(query, cited, write, opts) {
       for (const g of generators) {
         let wrote = false
         try {
           const answer = await g.streamAnswer(query, cited, async (d) => {
             wrote = true
             await write(d)
-          })
+          }, opts)
           lastUsed = g.name
           return answer
         } catch (e) {
