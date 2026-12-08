@@ -171,3 +171,12 @@
 /* first screen: bar + hero + console fill the viewport, console takes what is left */
 .ak-first { height: 100dvh; display: flex; flex-direction: column; }
 @media (max-width: 61.99rem) { .ak-first { height: auto; } }
+
+/* error and status lines: the only place red appears */
+.ak-err { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-sm); padding: var(--space-xs) var(--space-sm); border: 1px solid var(--color-error); border-radius: var(--radius-card); background: color-mix(in srgb, var(--color-error) 12%, transparent); color: var(--color-ink); font-size: var(--text-sm); }
+.ak-err .ak-link { color: var(--color-ink); }
+.ak-status { font-size: var(--text-sm); color: var(--ink-muted); }
+.ak-remove { justify-self: end; font-weight: 500; color: var(--ink-muted); }
+.ak-remove:hover { color: var(--color-ink); }
+.ak-row { grid-template-columns: minmax(0, 1fr) auto; }
+.ak-row .ak-remove { grid-column: 1 / -1; justify-self: start; }
