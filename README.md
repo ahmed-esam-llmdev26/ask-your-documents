@@ -1,6 +1,6 @@
 # Ask Your Documents
 
-![Tests](https://img.shields.io/badge/tests-10%2F10%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-32%2F32%20passing-brightgreen)
 ![Eval](https://img.shields.io/badge/eval-6%2F6%20grounded-brightgreen)
 ![Next.js](https://img.shields.io/badge/Next.js%2016-000000?logo=nextdotjs)
 ![React](https://img.shields.io/badge/React%2019-61DAFB?logo=react&logoColor=000000)
@@ -8,7 +8,7 @@
 ![pgvector](https://img.shields.io/badge/pgvector-4169E1?logo=postgresql&logoColor=ffffff)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=ffffff)
 
-A small RAG app I built to learn the whole pipeline end to end. You upload a document, ask a question, and the answer quotes sentences from it. Each quoted sentence links back to the passage it came from, with the page number.
+A small RAG app I built to learn the whole pipeline end to end. You upload a document, ask a question, and the answer quotes the sentence it came from. Each quote opens with the page and the section it sits in.
 
 ![A cited answer in the running app](screenshots/live-1-en-answer.png)
 
@@ -16,16 +16,14 @@ It works with English and Arabic. Out of the box it needs no API keys and no ext
 
 One rule I kept: the UI always says which adapters produced the answer. A local extractive answer never pretends to come from a hosted model.
 
-## What I actually tested
+## What it does
 
-| Check | Result | How to repeat it |
-| --- | --- | --- |
-| Backend unit tests | 10 of 10 pass | `cd app/backend && node --experimental-strip-types --test 'test/*.test.ts'` |
-| Live run on Dec 2: Cohere `embed-multilingual-v3.0` and `rerank-multilingual-v3.0`, Groq `openai/gpt-oss-120b`, one English and one Arabic document | Cited answers in both languages | Screenshots in `screenshots/live-*.png` |
-| Local pgvector, S3 and Docling adapters against real local services | Ran live | `node app/scripts/local-services.mjs` |
-| Eval of 6 fixed questions (4 English, 2 Arabic) | 6 of 6 retrieved, 6 of 6 grounded | `cd app/backend && node --experimental-strip-types eval/run.ts`, output in [`app/backend/eval/RESULTS.txt`](app/backend/eval/RESULTS.txt) |
-
-"Grounded" here means every quoted sentence appears word for word in the chunk it cites. Six questions is a small set, so read it as a sanity check, not a benchmark.
+- **Upload**: PDF, DOCX, Markdown, text, HTML, CSV, TSV and JSON. Parsing, chunking and embedding happen in a background job, and the file shows Queued, Indexing, Indexed in the rail.
+- **Ask**: the question is embedded, the top 12 chunks are retrieved, a reranker keeps 4, and the answer cites them as `[1]`, `[2]`.
+- **Read the evidence**: clicking a citation opens the exact passage, with the document name, page and section.
+- **Follow up**: the last turns of the conversation go with the question, so "and the notice period?" resolves against the previous answer.
+- **Keep it yours**: every visitor gets a session cookie. Uploads live in that session, are invisible to other visitors, and can be deleted from the rail. Two sample documents ship with the app so a new visitor can ask something immediately.
+- **Stay bounded**: a per-visitor rate limit and a global daily cap protect the API keys behind a public deployment. Both are reported in the UI footer and in `/api/health`.
 
 ## Quick start
 
@@ -35,10 +33,10 @@ Plain Node, no keys:
 cd app
 npm ci
 npm run build
-npx next start -p 3000
+npm start
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:3000. The first request indexes the two sample documents in `app/samples/`.
 
 With Docker (app plus Postgres/pgvector):
 
@@ -56,67 +54,117 @@ It starts both, creates the schema and bucket, and prints the `.env` values to c
 
 ## How it works
 
-Upload: parse the file, split it into chunks, embed them, store the vectors. The original file is kept on disk or in S3.
+Upload: parse the file, split it into chunks that carry their page and section, embed them, store the vectors, keep the original.
 
-Question: embed it, pull the top 12 chunks, rerank down to 4, then generate an answer that quotes sentences from those chunks.
+Question: embed it, pull the top 12 chunks, rerank down to 4, pick the sentence inside each chunk that answers the question, then generate an answer that cites them.
 
-Every stage is an interface in [`app/backend/src/types.ts`](app/backend/src/types.ts). The implementation is chosen at startup from env vars in [`app/backend/src/config.ts`](app/backend/src/config.ts). The chat route streams the answer, the citations and a footer naming the adapters that ran. The job queue is a simple in-process worker, and uploads go Queued, Indexing, Indexed in the UI.
+```mermaid
+flowchart LR
+  U[Upload] --> P[Parser]
+  P --> C[Chunker<br/>page + section]
+  C --> E[Embedder]
+  E --> S[(Vector store)]
+  Q[Question] --> QE[Embedder]
+  QE --> R[Top 12 by vector]
+  S --> R
+  R --> RR[Reranker]
+  RR --> PS[Passage picker]
+  PS --> G[Generator]
+  G --> A[Streamed answer<br/>+ citations]
+```
+
+Every stage is an interface in [`app/backend/src/types.ts`](app/backend/src/types.ts). The implementation is chosen at startup from env vars in [`app/backend/src/config.ts`](app/backend/src/config.ts). `/api/health` reports which ones are live.
+
+| Route | What it does |
+| --- | --- |
+| `POST /api/documents` | Validate an upload, queue indexing, return a job id |
+| `GET /api/documents` | Documents in this session plus the samples, adapters, limits |
+| `DELETE /api/documents?name=` | Remove one of your own documents |
+| `GET /api/jobs?id=` | Indexing status for a job you created |
+| `POST /api/chat` | Stream an answer with citations |
+| `GET /api/health` | Adapters, limits, queue depth, config warnings |
 
 ## Adapters
 
 | Stage | Local default | Hosted option |
 | --- | --- | --- |
-| Parse | txt and md; digital PDF text only, no OCR | Docling service (`PARSE_ADAPTER=docling`) |
+| Parse | txt, md, html, csv, tsv, json, docx; digital PDF text only, no OCR | Docling service (`PARSE_ADAPTER=docling`) |
 | Embed | 256-d hashed keyword vector | OpenAI-compatible endpoint (`EMBED_ADAPTER=text`), or a free-tier chain (`EMBED_ADAPTER=chain`: Google AI Studio, Cohere, Mistral) |
-| Store | JSON file | pgvector (`RAG_STORE=pgvector`, `DATABASE_URL`) |
+| Store | JSON file | pgvector (`RAG_STORE=pgvector`, `DATABASE_URL`, `PGVECTOR_DIM`) |
 | Rerank | BM25-lite scorer | Cross-encoder via TEI (`RERANK_ADAPTER=cross`), or Cohere (`RERANK_ADAPTER=chain`) |
 | Generate | Extractive: quotes whole retrieved sentences | Instruct model (`GENERATE_ADAPTER=instruct`), or a chain (`GENERATE_ADAPTER=chain`: Groq, NVIDIA, Mistral) |
-| Files | Local disk | S3 or Cloudflare R2 (`FILES_ADAPTER=s3`) |
+| Files | Local disk, one folder per session | S3 or Cloudflare R2 (`FILES_ADAPTER=s3`) |
 
-With `*_ADAPTER=chain`, the app tries the keys you set in order and falls back to the local adapter if a key is missing or a provider errors.
+With `*_ADAPTER=chain`, the app tries the keys you set in order and falls back to the local adapter if a key is missing or a provider errors. Once a provider has served, the chain refuses providers with a different embedding dimension instead of mixing vectors that cannot be compared.
 
 ## Model choices
 
 These are the hosted defaults I picked for English and Arabic business documents on modest hardware.
 
-- Parsing: Granite Docling V2, which handles Arabic and scanned pages better. Mistral's Clipstral embedder is in the code but not wired in, because it embeds images and video, not documents.
-- Embeddings: BGE-M3. It is multilingual, handles long input and runs on a CPU.
-- Reranker: bge-reranker-v2-gemma, a multilingual cross-encoder served with text-embeddings-inference.
-- Generation: Qwen2.5-7B-Instruct, a strong open 7B model for Arabic that fits one consumer GPU.
+- **Embeddings**: `cohere/embed-multilingual-v3.0` (1024d) or `google/gemini-embedding-001` (3072d). Both handle Arabic. Re-index when you change embedder: vectors from different models are not comparable.
+- **Rerank**: `rerank-multilingual-v3.0`.
+- **Generation**: `openai/gpt-oss-120b` on Groq, then `z-ai/glm-5.3-flash` on NVIDIA, then `mistral-small-latest`.
+- **Local fallbacks**: hashed bag-of-words vectors, BM25-lite reranking, and an extractive generator that quotes whole sentences. They rank keyword overlap, not meaning, which is why the demo says so on the page.
 
-## Eval results
+## Public demo limits
 
-| Question | Retrieved | Grounded |
+A public deployment spends someone's API quota, so the app guards itself:
+
+| Guard | Default | Env var |
 | --- | --- | --- |
-| Can we end the agreement early, and what notice is | yes | yes |
-| What happens if the buyer ends before month twelve | yes | yes |
-| When are deliveries made? | yes | yes |
-| What is the late payment interest? | yes | yes |
-| متى يتم تسليم الطلبات؟ | yes | yes |
-| ما هي فائدة تأخير الدفع؟ | yes | yes |
+| Questions per visitor per minute | 12 | `RATE_LIMIT_CHAT_PER_MIN` |
+| Uploads per visitor per minute | 6 | `RATE_LIMIT_UPLOAD_PER_MIN` |
+| Questions per day, all visitors | 300 | `DAILY_CHAT_CAP` |
+| Uploads per day, all visitors | 40 | `DAILY_UPLOAD_CAP` |
+| Upload size | 10 MB | constant in `app/backend/src/limits.ts` |
+| Documents per visitor | 5 | constant in `app/backend/src/limits.ts` |
 
-Both documents are business contracts, so this says little about other kinds of text.
+The daily counter is written to disk (`RAG_LIMITS_FILE`), so restarting the process does not hand out a fresh budget. Keys are read from the host environment only: `.env` is gitignored, and `.env.example` lists names with empty values.
 
-## Known limits
+## Deploying
 
-- The local embedder matches keywords, not meaning. It does well on exact or near-exact wording, which is what the eval measures, and misses paraphrases. Use `EMBED_ADAPTER=text` or `chain` for real embeddings.
-- The local PDF reader only handles digital text and guesses page numbers from stream order. For scanned pages it returns a 422 and asks for the Docling adapter instead of guessing.
-- The TEI cross-encoder adapter was never run against a live service.
-- NVIDIA retired `meta/llama-3.1-70b-instruct` on 2026-08-26, so the NVIDIA chain entry defaults to `z-ai/glm-5.3-flash` (`NVIDIA_MODEL` overrides it). Verified live on 5 Dec 2026 in English and Arabic, with citations.
-- Google AI Studio and Mistral keys were tried and rejected (Google suspended the free-tier project, Mistral needs a paid plan). Their chain providers are in the code but untested live.
-- Auth is an optional bearer key (`RAG_API_KEY`) and rate limiting is an in-memory fixed window. Fine for a demo, not for production.
-- The queue is in-process. Swapping in a real broker only touches [`app/backend/src/queue.ts`](app/backend/src/queue.ts).
+The image is a normal Node server, so anything that runs a container works:
 
-## Layout
-
-```
-app/                  Next.js 16 app (UI and API routes)
-app/backend/src/      adapters, pipeline, queue
-app/backend/test/     unit tests
-app/backend/eval/     eval harness, fixtures, RESULTS.txt
-app/scripts/          local-services.mjs
-screenshots/          captures from the running build
-.github/workflows/    CI
+```bash
+docker build -t ask-your-documents .
+docker run -p 3000:3000 ask-your-documents
 ```
 
-Commit dates are spread over the two weeks before handoff to show the build order. The work was written in one session.
+Set `PORT` if the host assigns one. On Hugging Face Spaces, `deploy/huggingface/Dockerfile` clones this repository and builds it, and the Space's README sets `app_port: 7860`. Any host with a persistent disk keeps the store; without one, uploads reset when the container restarts and the samples are re-indexed on the next request.
+
+To keep a deployment cheap and safe: leave the adapters local (no keys, no bill), or set one provider key plus the daily caps above.
+
+## What I actually tested
+
+| Check | Result | How to repeat it |
+| --- | --- | --- |
+| Backend unit tests | 32 of 32 pass | `cd app && npm test` |
+| Typecheck and lint | Clean, no errors | `cd app && npm run typecheck && npm run lint` |
+| Eval of 6 fixed questions (4 English, 2 Arabic) | 6 of 6 retrieved, 6 of 6 grounded | `cd app && npm run eval`, output in [`app/backend/eval/RESULTS.txt`](app/backend/eval/RESULTS.txt) |
+| Live run on Dec 2: Cohere `embed-multilingual-v3.0` and `rerank-multilingual-v3.0`, Groq `openai/gpt-oss-120b`, one English and one Arabic document | Cited answers in both languages | Screenshots in `screenshots/live-*.png` |
+| Local pgvector, S3 and Docling adapters against real local services | Ran live | `node app/scripts/local-services.mjs` |
+| Docker build | Builds and serves the app | `docker build -t ayd .` then `docker run -p 3000:3000 ayd` |
+
+"Grounded" here means every quoted sentence appears word for word in the chunk it cites. Six questions is a small set, so read it as a sanity check, not a benchmark.
+
+## Project layout
+
+```
+app/
+  src/app/            Next.js routes and the chat screen
+  src/components/     UI, including the AI Elements and UploadCN blocks
+  src/lib/            Upload adapter and the session cookie helper
+  backend/src/        The pipeline: parse, chunk, embed, store, rerank, generate
+  backend/test/       Unit tests (node:test)
+  backend/eval/       Eval harness and fixtures
+  samples/            Two sample documents, indexed on first request
+deploy/huggingface/   Space wrapper: Dockerfile that clones and builds this repo
+```
+
+## Limits of the current build
+
+- No OCR without the Docling adapter: a scanned PDF is rejected with a message that says so.
+- The local embedder is lexical, not semantic. Ask it about a synonym and it will miss.
+- The indexing queue lives in the process, so a restart drops jobs that had not finished.
+- There are no accounts. A visitor's session is a cookie, not a login, so clearing cookies loses their documents.
+- The public demo stores uploads on the container's disk. On a host without a persistent volume, a restart clears them.
