@@ -8,7 +8,7 @@
 ![pgvector](https://img.shields.io/badge/pgvector-4169E1?logo=postgresql&logoColor=ffffff)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=ffffff)
 
-**Live demo:** https://ask-your-documents.onrender.com (free instance: it sleeps when idle and takes about a minute to wake).
+**Live demo:** https://ask-your-documents.onrender.com. It runs on a free instance that sleeps when idle, so open it once yourself before sharing the link. The first visit can be slow to wake, and a reload is the fix if it hangs.
 
 A small RAG app I built to learn the whole pipeline end to end. You upload a document, ask a question, and the answer quotes the sentence it came from. Each quote opens with the page and the section it sits in.
 
@@ -134,7 +134,7 @@ docker run -p 3000:3000 ask-your-documents
 
 Set `PORT` if the host assigns one. On Hugging Face Spaces, `deploy/huggingface/Dockerfile` clones this repository and builds it, and the Space's README sets `app_port: 7860`. Any host with a persistent disk keeps the store; without one, uploads reset when the container restarts and the samples are re-indexed on the next request.
 
-The live demo runs on Render's free web service (no card, 0.1 CPU, spins down after 15 idle minutes, no persistent disk). A free instance keeps the JSON store and the daily counter in the container, so a restart clears uploads and re-indexes the samples on the next request.
+The live demo runs on Render's free web service (no card, 0.1 CPU, spins down after 15 idle minutes, no persistent disk). A free instance keeps the JSON store and the daily counter in the container, so a restart clears uploads and re-indexes the samples on the next request. A sleeping instance does not always wake on the first request, which is why it is worth opening the link once before you share it.
 
 To keep a deployment cheap and safe: leave the adapters local (no keys, no bill), or set one provider key plus the daily caps above.
 
